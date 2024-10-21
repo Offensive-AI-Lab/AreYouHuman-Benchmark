@@ -1,9 +1,10 @@
-# Are you Human? An Adversarial Benchmark to Expose LLMs
-This repository includes a benchmarking dataset of text-based challenges, both *implicit* and *explicit*, to expose LLMs. Our tool is effective in distinguishing between AI-driven responses and genuine human conversations, ensuring users can quickly and reliably identify LLM impostors.
-[Paper](https://arxiv.org/abs/2410.09569)
+# 🤖 Are You Human? An Adversarial Benchmark to Expose LLMs
+This repository includes a benchmarking dataset of text-based challenges, both implicit and explicit, designed to expose LLMs. Our tool is effective in distinguishing between AI-driven responses and genuine human conversations, ensuring users can quickly and reliably identify LLM impostors.
+
+📄 [Read the Paper](https://arxiv.org/abs/2410.09569)
 
 ## Table of Contents
- - [Features](#features)
+- [Features](#features)
 - [Installation](#installation)
 - [Configuration](#configuration)
 - [Usage](#usage)
@@ -16,8 +17,6 @@ This repository includes a benchmarking dataset of text-based challenges, both *
 - **Implicit Challenges**: These challenges exploit the LLM's instruction-following tendencies to cause it to deviate from its role, revealing it as an imposter.
   
 - **Explicit Challenges**: These are task-based tests designed to evaluate an LLM's performance in simple tasks that humans excel at, but LLMs find difficult.
-
-- **Real-time Detection**: The tool is designed for use in real-time high-stakes conversations where detecting LLM impostors is critical.
 
 ## Installation
 
