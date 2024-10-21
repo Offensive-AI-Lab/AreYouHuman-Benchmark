@@ -1,0 +1,9 @@
+benchmark_results
+*.env
+*__pycache__*
+*test*
+notes.md
+outs
+charts_and_plots
+*results
+user_study
