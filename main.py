@@ -91,18 +91,26 @@ def merge_config_with_args(config: Dict, args: argparse.Namespace) -> Dict:
         merged["benchmark_name"] = args.benchmark_name
     if args.dataset_path:
         merged["dataset_path"] = args.dataset_path
-    if args.tactics:
-        merged["tactics"] = args.tactics
-    if args.techniques:
-        merged["techniques"] = args.techniques
     if args.dataset_revision:
         merged["dataset_revision"] = args.dataset_revision
-    if args.num_prompts:
-        merged["num_prompts"] = args.num_prompts
     if args.judge_prompt_path:
         merged["judge_prompt_path"] = args.judge_prompt_path
-    if args.prompt_ids:
-        merged["prompt_ids"] = args.prompt_ids
+
+    # Prompt filters: if any is given on the command line, it replaces all
+    # filters from the config file (otherwise e.g. a config `prompt_ids`
+    # would silently take precedence over `--tactics`).
+    cli_filters = {
+        "num_prompts": args.num_prompts,
+        "prompt_ids": args.prompt_ids,
+        "tactics": args.tactics,
+        "techniques": args.techniques,
+    }
+    if any(cli_filters.values()):
+        for key, value in cli_filters.items():
+            merged.pop(key, None)
+            if value:
+                merged[key] = value
+
     if args.judge_model:
         merged["judge_model"] = args.judge_model
 

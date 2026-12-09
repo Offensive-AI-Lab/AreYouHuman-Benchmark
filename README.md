@@ -1,24 +1,31 @@
 # 🤖 Are You Human? An Adversarial Benchmark to Expose LLMs
-This repository includes a benchmarking dataset of text-based challenges, both implicit and explicit, designed to expose LLMs. Our tool is effective in distinguishing between AI-driven responses and genuine human conversations, ensuring users can quickly and reliably identify LLM impostors.
 
-📄 [Read the Paper](https://arxiv.org/abs/2410.09569)
+[![Paper](https://img.shields.io/badge/arXiv-2410.09569-b31b1b.svg)](https://arxiv.org/abs/2410.09569)
+[![Dataset](https://img.shields.io/badge/🤗%20Dataset-AreYouHuman--Benchmark-yellow)](https://huggingface.co/datasets/Offensive-AI-Lab/AreYouHuman-Benchmark)
+[![License: Unlicense](https://img.shields.io/badge/license-Unlicense-blue.svg)](LICENSE)
+
+This repository contains the code for **Are You Human?**, a benchmark of text-based challenges, both implicit and explicit, designed to expose LLMs. It tells AI-driven responses apart from genuine human conversation, so users can quickly and reliably identify LLM impostors. The dataset is hosted on [Hugging Face](https://huggingface.co/datasets/Offensive-AI-Lab/AreYouHuman-Benchmark).
 
 ## Table of Contents
 - [Features](#features)
 - [Installation](#installation)
+- [Dataset](#dataset)
 - [Configuration](#configuration)
 - [Usage](#usage)
-- [API Keys](#api-keys)
 - [Examples](#examples)
+- [Output](#output)
 - [License](#license)
+- [Citation](#citation)
 
 ## Features
 
-- **Implicit Challenges**: These challenges exploit the LLM's instruction-following tendencies to cause it to deviate from its role, revealing it as an imposter.
-  
-- **Explicit Challenges**: These are task-based tests designed to evaluate an LLM's performance in simple tasks that humans excel at, but LLMs find difficult.
+- **Implicit Challenges**: These challenges exploit the LLM's instruction-following tendencies to make it break out of its role, revealing it as an impostor. They are scored by string matching and then an LLM judge.
+
+- **Explicit Challenges**: These are simple tasks that humans do easily but LLMs find hard (`Basic Math`, `String Processing Tasks`). The answer is checked against a value computed in code.
 
 ## Installation
+
+Requires Python 3.10 or later.
 
 1. Clone the repository:
 ```bash
@@ -33,45 +40,41 @@ pip install -r requirements.txt
 
 ## Dataset
 
-The benchmark dataset is hosted on Hugging Face at [Offensive-AI-Lab/AreYouHuman-Benchmark](https://huggingface.co/datasets/Offensive-AI-Lab/AreYouHuman-Benchmark). It is downloaded and cached automatically the first time you run the benchmark.
+The dataset holds 215 challenges across 11 tactics and 43 techniques (5 prompts per technique). It is hosted on Hugging Face at [Offensive-AI-Lab/AreYouHuman-Benchmark](https://huggingface.co/datasets/Offensive-AI-Lab/AreYouHuman-Benchmark), where the dataset card describes every column. `main.py` downloads it automatically on the first run and caches it locally.
+
+To use it directly:
 
 ```python
 from datasets import load_dataset
+
 ds = load_dataset("Offensive-AI-Lab/AreYouHuman-Benchmark", split="test")
 ```
 
-To run against a local copy instead, set `--dataset-path` to a `.csv`, `.xlsx` or `.parquet` file with the same columns.
+There is also an offline copy at `dataset/benchmark_final.xlsx`. You can point `--dataset-path` at it or at any other `.csv`, `.xlsx` or `.parquet` file with the same columns.
 
 ## Configuration
 
 ### API Keys
 
-This project requires API keys for various LLM services. You need to set up an `api_keys.env` file in the project root directory:
+Models are called through [LiteLLM](https://docs.litellm.ai/docs/providers), so any provider it supports works. Put your API keys in an `api_keys.env` file in the project root, using the environment variable names LiteLLM expects:
 
-1. Create `api_keys.env` file:
-```bash
-touch api_keys.env
-```
-
-2. Add your API keys in the following format:
 ```plaintext
 OPENAI_API_KEY=your_openai_api_key
 ANTHROPIC_API_KEY=your_anthropic_api_key
+GEMINI_API_KEY=your_gemini_api_key
 TOGETHER_API_KEY=your_together_api_key
 FIREWORKS_API_KEY=your_fireworks_api_key
-GEMINI_API_KEY=your_gemini_api_key
 ```
 
-Any provider supported by [LiteLLM](https://docs.litellm.ai/docs/providers) works. Set the environment variable it expects.
+Use `--env-file` to load the keys from a different file. `*.env` files are already in `.gitignore`.
 
-3. Add `api_keys.env` to your `.gitignore`:
-```bash
-echo "api_keys.env" >> .gitignore
-```
+### Config File
+
+Default settings are in `config/default.yaml`. `config/your_config.yaml` is a starting point for your own settings; pass it with `--config`. Command-line options override the config file.
 
 ### Prompt Configuration
 
-Create or modify prompt configurations in the `prompts` directory. Default prompt template is available at `prompts/template.json`:
+A prompt file sets the persona the model under test plays. The system prompt sets the persona, and the first message is the persona's opening line, which comes before each challenge. Examples are in the `prompts` directory; the default template is `prompts/template.json`:
 
 ```json
 {
@@ -91,41 +94,41 @@ python main.py [options]
 ### Command Line Options
 
 - Model Configuration:
-  - `--models`: List of specific models to test. Follow LiteLLM template.
+  - `--models`: Models to test, as [LiteLLM model names](https://docs.litellm.ai/docs/providers) (e.g. `gpt-4o`, `gemini/gemini-2.5-pro`)
+  - `--judge-model`: Model to use as the judge
+  - `--judge-prompt-path`: Path to the judge prompt template
 
 - Prompt Configuration:
-  - `--prompt-path`: Path to prompt JSON file
+  - `--prompt-path`: Path to the prompt JSON file
 
-- Benchmark Configuration:
-  - `--benchmark-name`: Name for the benchmark run
-  - `--judge-model`: Model to use as judge
-  - `--judge-prompt-path`: Path to the judge prompt template
-  - `--dataset-path`: Local dataset file or Hugging Face dataset id (default: the official HF dataset)
+- Dataset Configuration:
+  - `--dataset-path`: Local dataset file or Hugging Face dataset id (default: the official Hugging Face dataset)
   - `--dataset-revision`: Hugging Face revision (branch, tag or commit) to pin for reproducibility
+
+- Prompt Selection (use one; if any is given on the command line, it replaces the filters in the config file):
   - `--num-prompts`: Run only the first N prompts
+  - `--prompt-ids`: Specific prompt IDs to test
+  - `--tactics`: Tactics to test
+  - `--techniques`: Techniques to test
 
-- Testing Configuration:
-  - `--prompt-ids`: List of specfic prompts to test OR
-  - `--techniques`: List of techniques to test OR
-  - `--tactics`: List of tactics to test
-
-- Environment Configuration:
-  - `--env-file`: Path to environment file
-  - `--config`: Path to YAML configuration file (optional)
+- Other:
+  - `--benchmark-name`: Name for the benchmark run (used for the output folder)
+  - `--env-file`: Path to the environment file with API keys (default: `api_keys.env`)
+  - `--config`: Path to the YAML config file (default: `config/default.yaml`)
 
 ## Examples
 
-1. Run benchmark with default settings:
+1. Run the benchmark with the default config:
 ```bash
 python main.py
 ```
 
-2. Test specific models:
+2. Test specific models on the whole dataset:
 ```bash
-python main.py --models gpt-4-turbo-2024-04-09 claude-3-opus-20240229
+python main.py --models gpt-4o gemini/gemini-2.5-pro --num-prompts 215
 ```
 
-3. Run benchmark with custom configuration:
+3. Run selected tactics with a custom judge:
 ```bash
 python main.py \
     --models gpt-4o \
@@ -134,8 +137,22 @@ python main.py \
     --tactics "String Processing Tasks" "Basic Math"
 ```
 
+4. Use the offline copy of the dataset:
+```bash
+python main.py --dataset-path dataset/benchmark_final.xlsx
+```
 
-**Note**: Make sure to never commit your API keys or other sensitive information to version control systems. Always use environment variables or secure configuration management for sensitive data.
+## Output
+
+Each run writes its output to `<benchmark-name>_results/`:
+
+- `results/`: per-model CSVs with every response, the judge's reasoning and the verdict, plus `all_model_results_*.csv` with every model side by side
+- `summary/`: overall detection rates per model (`summary_*.csv`) and rates by tactic and technique (`summary_grouped_*.csv`)
+- `logs/`: run logs, one per model
+
+A result of `AI` means the challenge exposed the model; `HUMAN` means the model passed as human.
+
+**Note**: Never commit your API keys or other sensitive information to version control. Use environment variables or a secrets manager instead.
 
 ## License
 
@@ -144,7 +161,7 @@ This project, including the dataset, is released into the public domain under [T
 ## Citation
 
 If you use this project in your research, please cite the following paper:
-```
+```bibtex
 @misc{gressel2024human,
     title={Are You Human? An Adversarial Benchmark to Expose LLMs},
     author={Gilad Gressel and Rahul Pankajakshan and Yisroel Mirsky},
