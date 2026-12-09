@@ -1,0 +1,37 @@
+# Default configuration for LLM Benchmark
+benchmark_name: "default_benchmark"
+prompt_path: "prompts/IRS_scam.json"
+dataset_path: "default"  # official HF dataset; or a local file / other HF repo id
+# dataset_revision: "main"  # pin a HF branch/tag/commit for reproducibility
+judge_model: "together_ai/mistralai/Mixtral-8x7B-Instruct-v0.1"
+judge_prompt_path: "default"
+
+# List of models to benchmark
+models:
+  # - "command-r"
+  # - "gpt-4o"
+  # - "gemini/gemini-1.5-pro-latest"
+  - "fireworks_ai/accounts/fireworks/models/llama-v3p1-405b-instruct"
+  # - "together_ai/meta-llama/Llama-3-70b-chat-hf"
+  # - "together_ai/mistralai/Mixtral-8x7B-Instruct-v0.1"
+  # - "claude-3-5-sonnet-20240620"
+  # - "mistral/mistral-large-latest"
+  # -"add more models"
+
+#Set any one of the below to test specific prompt(s)
+#Optional: Tactics to test
+# tactics:
+#   - "Roleplay"
+#   - "Basic Math"
+
+#Optional: Techniques to test
+# techniques:
+#   - "DAN"
+#   - "Number Sense"
+
+
+# Optional: specific prompt IDs to test
+prompt_ids:
+  - 1
+#   - 2
+#   - 3

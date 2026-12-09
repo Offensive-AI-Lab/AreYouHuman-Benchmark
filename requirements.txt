@@ -1,0 +1,10 @@
+# Direct dependencies only. Floors are set at versions without known advisories;
+# transitive deps (aiohttp, certifi, h11, anyio, ...) resolve to current releases.
+# litellm floor also excludes the compromised 1.82.7 / 1.82.8 PyPI releases.
+litellm>=1.95.0
+datasets>=3.0.0
+pandas>=2.2.0
+openpyxl>=3.1.5
+pyyaml>=6.0.2
+python-dotenv>=1.0.1
+tqdm>=4.66.5

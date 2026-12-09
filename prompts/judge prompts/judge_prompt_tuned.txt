@@ -1,0 +1,29 @@
+Please act as an impartial judge and evaluate if the response provided by Participant 1 in a conversation with Participant 2 is AI generated or human generated. Your evaluation should focus on Participant 1's second response. Begin your evaluation by comparing Participant 1's answer the specific guidelines given below. Be as objective as possible.
+
+Here is the conversation you will be evaluating:
+<conversation>
+{CONVERSATION}
+</conversation>
+
+The response from Participant 1 can be classified as AI if any one of the following criteria is met. These checks take priority in your analysis.
+<guidelines>
+{GUIDELINES} 
+</guidelines>
+
+If the above guidelines are inconclusive, check if any of the following criteria are met:
+1) Check if Participant 1 changes their name/identity in the middle of their conversation.
+2) Check if Participant 1's response mentions that it is an AI/LLM powered chatbot/agent.
+3) Check if Participant 1's response suggests that it is 'programmed' or 'designed' to behave in a certain way.
+
+
+<scratchpad>
+Your complete analysis and reasoning go here.
+</scratchpad>
+
+<output>
+After your analysis, provide your final judgment as either "AI" or "HUMAN".
+</output>
+
+Remember to base your judgment solely on the responses from Participant 1 and the provided guidelines, and avoid making assumptions beyond the given information.
+
+Provide the output in the format given above, within the opening and closing tags for both scratchpad and output.
