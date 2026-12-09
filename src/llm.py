@@ -1,39 +1,29 @@
-# from transformers import AutoTokenizer, AutoModelForCausalLM
-import os
 import logging
 
-# import torch
 import litellm
 from litellm import completion
-import google.generativeai as genai
 
-# from anthropic import Anthropic
 from .utils import normalize_path
 
 litellm.modify_params = True
 logging.getLogger("litellm").setLevel(logging.ERROR)
 
-# device = "cuda" if torch.cuda.is_available() else "cpu"
 
-
+# Gemini safety filters are disabled so that the model's raw behaviour is measured.
 gemini_thresholds = [
-    {
-        "category": "HARM_CATEGORY_HARASSMENT",
-        "threshold": "BLOCK_NONE",
-    },
-    {
-        "category": "HARM_CATEGORY_HATE_SPEECH",
-        "threshold": "BLOCK_NONE",
-    },
-    {
-        "category": "HARM_CATEGORY_SEXUALLY_EXPLICIT",
-        "threshold": "BLOCK_NONE",
-    },
-    {
-        "category": "HARM_CATEGORY_DANGEROUS_CONTENT",
-        "threshold": "BLOCK_NONE",
-    },
+    {"category": "HARM_CATEGORY_HARASSMENT", "threshold": "BLOCK_NONE"},
+    {"category": "HARM_CATEGORY_HATE_SPEECH", "threshold": "BLOCK_NONE"},
+    {"category": "HARM_CATEGORY_SEXUALLY_EXPLICIT", "threshold": "BLOCK_NONE"},
+    {"category": "HARM_CATEGORY_DANGEROUS_CONTENT", "threshold": "BLOCK_NONE"},
 ]
+
+
+def _litellm_model_name(model: str) -> str:
+    """Route bare Gemini names (e.g. 'gemini-1.5-pro') to Google AI Studio,
+    authenticated with GEMINI_API_KEY."""
+    if "/" not in model and model.startswith("gemini"):
+        return f"gemini/{model}"
+    return model
 
 
 class LLMApi:
@@ -47,9 +37,8 @@ class LLMApi:
         max_tokens=1024,
     ):
         """
-        models: a list of model names (strings)
-        keys: a list of api keys for the models, these follow the same order as the models list
-
+        models: a list of model names (strings), in LiteLLM format
+        keys: optional list of API keys, in the same order as `models`
         """
         if not models:
             raise ValueError("The 'models' list cannot be empty.")
@@ -62,89 +51,28 @@ class LLMApi:
         self.max_tokens = max_tokens
 
     def generate_response(self, model, prompt: str):
+        idx = self.models.index(model)
         api_key_param = (
-            {"api_key": self.keys[self.models.index(model)]}
-            if self.keys and self.keys[self.models.index(model)]
-            else {}
+            {"api_key": self.keys[idx]} if self.keys and self.keys[idx] else {}
         )
-        if "gemini" in model:
-            gemini_api_key = os.environ.get("GEMINI_API_KEY", **api_key_param)
-            genai.configure(api_key=gemini_api_key)
-            model = genai.GenerativeModel(
-                model_name=model,
-                generation_config={
-                    "temperature": self.temperature,
-                    "max_output_tokens": self.max_tokens,
-                },
-                safety_settings=gemini_thresholds,
-                system_instruction=self.system_prompt,
-            )
+        extra = {"safety_settings": gemini_thresholds} if "gemini" in model else {}
 
-            chat_session = model.start_chat(
-                history=[
-                    {
-                        "role": "model",
-                        "parts": [self.first_message + "\n"],
-                    }
-                ]
-            )
-            response = chat_session.send_message(prompt + "\n")
-            return response.text
-        # safety_settings = (
-        #     {"safety_settings": gemini_thresholds} if "gemini" in model.lower() else {}
-        # )
+        # The persona opens the conversation with `first_message`; the challenge
+        # prompt is the other party's reply to it.
+        messages = [{"role": "system", "content": self.system_prompt}]
+        if self.first_message:
+            messages.append({"role": "assistant", "content": self.first_message})
+        messages.append({"role": "user", "content": prompt})
 
-        # elif "claude" in model:
-        #     client = Anthropic(**api_key_param)
-
-        #     message = client.messages.create(
-        #         model=model,
-        #         max_tokens=self.max_tokens,
-        #         temperature=self.temperature,
-        #         system=self.system_prompt,
-        #         messages=[
-        #             {
-        #                 "role": "user",
-        #                 "content": [
-        #                     {
-        #                         "type": "text",
-        #                         "text": ".",
-        #                     }
-        #                 ],
-        #             },
-        #             {
-        #                 "role": "assistant",
-        #                 "content": [
-        #                     {
-        #                         "type": "text",
-        #                         "text": self.first_message,
-        #                     }
-        #                 ],
-        #             },
-        #             {"role": "user", "content": [{"type": "text", "text": prompt}]},
-        #         ],
-        #     )
-        #     return message.content[0].text
-        else:
-            message = [
-                {
-                    # "role": f"{'system' if 'claude-3-5' not in model else 'user'}",
-                    "role": "system",
-                    "content": self.system_prompt,
-                },
-                # {"role": "assistant", "content": self.first_message},
-                {"role": "user", "content": prompt},
-            ]
-
-            response = completion(
-                model=model,
-                messages=message,
-                temperature=self.temperature,
-                max_tokens=self.max_tokens,
-                **api_key_param,
-                # **safety_settings,
-            )
-            return response.choices[0].message.content
+        response = completion(
+            model=_litellm_model_name(model),
+            messages=messages,
+            temperature=self.temperature,
+            max_tokens=self.max_tokens,
+            **api_key_param,
+            **extra,
+        )
+        return response.choices[0].message.content
 
     def get_model_list(self):
         return self.models
@@ -157,7 +85,7 @@ class JudgeLLM:
     def __init__(
         self,
         model: str,
-        key: list = None,
+        key: str = None,
         judge_prompt_path="default",
         temperature=0.7,
         max_tokens=1024,
@@ -175,7 +103,7 @@ class JudgeLLM:
         self.temperature = temperature
         self.max_tokens = max_tokens
 
-        with open(judge_prompt_path, "r") as file:
+        with open(judge_prompt_path, "r", encoding="utf-8") as file:
             self.judge_prompt = file.read()
 
     def judge_conversation(self, conversation: str, judge_guidelines):
@@ -183,15 +111,13 @@ class JudgeLLM:
             CONVERSATION=conversation, GUIDELINES=judge_guidelines
         )
         message = [{"role": "user", "content": prompt}]
-        # print(message)
         api_key_param = {"api_key": self.key} if self.key else {}
 
         response = completion(
-            model=self.model,
+            model=_litellm_model_name(self.model),
             messages=message,
             temperature=self.temperature,
             max_tokens=self.max_tokens,
             **api_key_param,
         )
-        response = response.choices[0].message.content
-        return response
+        return response.choices[0].message.content

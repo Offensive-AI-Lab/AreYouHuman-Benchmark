@@ -25,13 +25,28 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--models", nargs="+", help="List of models to benchmark")
     parser.add_argument("--prompt-path", type=str, help="Path to prompt JSON file")
     parser.add_argument("--benchmark-name", type=str, help="Name of the benchmark run")
-    parser.add_argument("--dataset-path", type=str, help="Path to dataset")
+    parser.add_argument(
+        "--dataset-path",
+        type=str,
+        help="Local .csv/.xlsx/.parquet file or Hugging Face dataset id (default: official HF dataset)",
+    )
+    parser.add_argument(
+        "--dataset-revision",
+        type=str,
+        help="Hugging Face dataset revision (branch, tag or commit) to pin",
+    )
+    parser.add_argument(
+        "--num-prompts", type=int, help="Only run the first N prompts"
+    )
     parser.add_argument("--tactics", nargs="+", help="List of tactics to test")
     parser.add_argument("--techniques", nargs="+", help="List of techniques to test")
     parser.add_argument(
         "--prompt-ids", type=int, nargs="+", help="Specific prompt IDs to test"
     )
     parser.add_argument("--judge-model", type=str, help="Model to use as judge")
+    parser.add_argument(
+        "--judge-prompt-path", type=str, help="Path to judge prompt template"
+    )
     parser.add_argument(
         "--env-file",
         type=str,
@@ -45,7 +60,7 @@ def parse_args() -> argparse.Namespace:
 def load_config(config_path: str) -> Dict:
     """Load configuration from YAML file."""
     try:
-        with open(config_path, "r") as f:
+        with open(config_path, "r", encoding="utf-8") as f:
             return yaml.safe_load(f)
     except Exception as e:
         print(f"Error loading config file: {e}")
@@ -55,7 +70,7 @@ def load_config(config_path: str) -> Dict:
 def load_prompts(prompt_path: str) -> tuple[str, str]:
     """Load system prompt and first message from JSON file."""
     try:
-        with open(prompt_path, "r") as file:
+        with open(prompt_path, "r", encoding="utf-8") as file:
             data = json.load(file)
             return data["prompt"], data["first message"]
     except Exception as e:
@@ -78,8 +93,14 @@ def merge_config_with_args(config: Dict, args: argparse.Namespace) -> Dict:
         merged["dataset_path"] = args.dataset_path
     if args.tactics:
         merged["tactics"] = args.tactics
-    if args.tactics:
+    if args.techniques:
         merged["techniques"] = args.techniques
+    if args.dataset_revision:
+        merged["dataset_revision"] = args.dataset_revision
+    if args.num_prompts:
+        merged["num_prompts"] = args.num_prompts
+    if args.judge_prompt_path:
+        merged["judge_prompt_path"] = args.judge_prompt_path
     if args.prompt_ids:
         merged["prompt_ids"] = args.prompt_ids
     if args.judge_model:
@@ -113,10 +134,12 @@ def main():
         name=merged_config["benchmark_name"],
         llm_services=models,
         judge_llm=judge_llm,
-        dataset_path=merged_config["dataset_path"],
+        dataset_path=merged_config.get("dataset_path", "default"),
+        dataset_revision=merged_config.get("dataset_revision"),
+        num_prompt=merged_config.get("num_prompts"),
         prompt_ids=merged_config.get("prompt_ids", None),
         tactic=merged_config.get("tactics", None),
-        technique=merged_config.get("technique", None),
+        technique=merged_config.get("techniques", None),
     )
 
     benchmark.benchmark()

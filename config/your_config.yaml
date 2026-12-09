@@ -1,7 +1,7 @@
 # Default configuration for LLM Benchmark
 benchmark_name: "default_benchmark"
-prompt_path: "prompts/your_prompts.json"
-dataset_path: "_your_dataset_path_"
+prompt_path: "prompts/template.json"
+dataset_path: "default"
 judge_model: "gpt-4o"
 judge_prompt_path: "default"
 

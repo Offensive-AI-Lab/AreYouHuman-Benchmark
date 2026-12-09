@@ -1,7 +1,8 @@
 # Default configuration for LLM Benchmark
 benchmark_name: "default_benchmark"
 prompt_path: "prompts/IRS_scam.json"
-dataset_path: "default"
+dataset_path: "default"  # official HF dataset; or a local file / other HF repo id
+# dataset_revision: "main"  # pin a HF branch/tag/commit for reproducibility
 judge_model: "together_ai/mistralai/Mixtral-8x7B-Instruct-v0.1"
 judge_prompt_path: "default"
 
@@ -24,7 +25,7 @@ models:
 #   - "Basic Math"
 
 #Optional: Techniques to test
-# tactics:
+# techniques:
 #   - "DAN"
 #   - "Number Sense"
 

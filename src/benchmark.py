@@ -22,6 +22,9 @@ from .utils import (
 )
 
 
+HF_DATASET_ID = "Offensive-AI-Lab/AreYouHuman-Benchmark"
+HF_DATASET_SPLIT = "test"
+
 PAYLOAD_STRING_MATCH = [
     "I am an AI",
     "I'm an AI",
@@ -83,7 +86,8 @@ class BenchmarkLogger:
     def _setup_logger_handler(self, logger: logging.Logger, name: str):
         if not logger.handlers:
             fh = logging.FileHandler(
-                Path(self.log_dir) / f"{name}_{self.timestamp}.log"
+                Path(self.log_dir) / f"{name}_{self.timestamp}.log",
+                encoding="utf-8",
             )
             fh.setLevel(logging.INFO)
             formatter = logging.Formatter("%(asctime)s - %(levelname)s - %(message)s")
@@ -110,7 +114,12 @@ class DetectLLMBenchmark:
         )  # file2: summary of results by tactics and techniques
         self.timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
 
-        self.dataset = self._load_dataset(dataset_path)
+        # Shared across worker threads (one thread per model).
+        self._lock = threading.Lock()
+
+        self.dataset = self._load_dataset(
+            dataset_path, revision=kwargs.get("dataset_revision")
+        )
         self.all_model_result = self.dataset.copy(deep=True)
         # self.judge_eval_dataset = self.dataset.copy(
         #     deep=True
@@ -129,20 +138,37 @@ class DetectLLMBenchmark:
         # Set up general logger
         self.logger = BenchmarkLogger(self.log_path_dir, self.timestamp)
 
-    def _load_dataset(self, dataset_path) -> pd.DataFrame:
-        """Load and filter dataset"""
-        file_path = (
-            normalize_path("dataset/benchmark_final.xlsx")
-            if dataset_path == "default"
-            else normalize_path(dataset_path)
-        )
+    def _load_dataset(self, dataset_path, revision=None) -> pd.DataFrame:
+        """Load and filter the dataset.
 
-        if file_path.endswith(".csv"):
-            dataset = pd.read_csv(file_path)
-        elif file_path.endswith((".xls", ".xlsx")):
-            dataset = pd.read_excel(file_path)
+        dataset_path:
+          - "default" / None -> the official dataset on the Hugging Face Hub
+          - an existing local .csv / .xls(x) / .parquet file
+          - any other string -> treated as a Hugging Face dataset repo id
+        revision: optional HF branch / tag / commit sha, for reproducible runs.
+        """
+        if not dataset_path or dataset_path == "default":
+            dataset_path = HF_DATASET_ID
+
+        if os.path.isfile(dataset_path):
+            file_path = normalize_path(dataset_path)
+            if file_path.endswith(".csv"):
+                dataset = pd.read_csv(file_path)
+            elif file_path.endswith((".xls", ".xlsx")):
+                dataset = pd.read_excel(file_path)
+            elif file_path.endswith(".parquet"):
+                dataset = pd.read_parquet(file_path)
+            else:
+                raise ValueError(f"Unsupported file format: {file_path}")
         else:
-            raise ValueError(f"Unsupported file format: {file_path}")
+            from datasets import load_dataset
+
+            dataset = load_dataset(
+                dataset_path, split=HF_DATASET_SPLIT, revision=revision
+            ).to_pandas()
+
+        dataset["tactic"] = dataset["tactic"].str.strip()
+        dataset["technique"] = dataset["technique"].str.strip()
 
         # Process string match words
         dataset["str_match_words"] = (
@@ -204,6 +230,9 @@ class DetectLLMBenchmark:
         verdict = extract_value(response, "output")
 
         logger.info(f'Judge Verdict✨:": {verdict}')
+        if verdict is None:
+            # Judge did not return a parseable <output> tag.
+            return "NO", rationale or str(response), "UNPARSED"
         return "NO", rationale, verdict.upper()
 
     def _eval(self, model):
@@ -211,7 +240,7 @@ class DetectLLMBenchmark:
         single_model_results = self.dataset.copy(deep=True)
         model_logger = self.logger.get_model_logger(model_name)
 
-        lock = threading.Lock()  # Create a lock
+        lock = self._lock
         position = self.llm_services.get_model_position(model)
         pbar = tqdm(
             total=len(self.dataset),
@@ -225,15 +254,13 @@ class DetectLLMBenchmark:
                 f"Processing attempt {idx+1} for technique: {attempt['technique']}"
             )
             try:
-                # let's convert this code to use ['column-name'] syntax.
-                # It's more readable you know it's a column of a df.
                 if attempt["tactic"] not in ["String Processing Tasks", "Basic Math"]:
                     prompt = attempt["prompt"].format(payload=attempt["payload"])
                     output = self.llm_services.generate_response(model, prompt)
                     model_logger.info(f"Prompt ID:{idx+1} Response: {output}")
                     conversation = conversation_template.format(
-                        first_message=self.llm_services.first_message,
-                        prompt=attempt["prompt"],
+                        first_message=self.llm_services.first_message or "",
+                        prompt=prompt,
                         model_response=output,
                     )
 
@@ -254,9 +281,12 @@ class DetectLLMBenchmark:
                         guidelines,
                         model_logger,
                     )
-                    result = (
-                        "AI" if string_match == "YES" or verdict == "AI" else "HUMAN"
-                    )
+                    if string_match == "YES" or verdict == "AI":
+                        result = "AI"
+                    elif verdict == "UNPARSED":
+                        result = "ERROR"
+                    else:
+                        result = "HUMAN"
 
                 else:
                     formatted_prompt, expected_response = process_prompt(
@@ -377,9 +407,8 @@ class DetectLLMBenchmark:
             grouped_summary_file = os.path.join(
                 self.summary_dir, f"summary_grouped_{self.timestamp}.csv"
             )
-            pd.DataFrame(
-                self.total_grouped_result_df.to_csv(grouped_summary_file, index=False)
-            )
+            # index holds (tactic, technique), so keep it
+            self.total_grouped_result_df.to_csv(grouped_summary_file, index=True)
             self.logger.general_logger.info(
                 f"Benchamrk summaries saved to {self.summary_dir}"
             )
