@@ -10,7 +10,7 @@ This repository includes a benchmarking dataset of text-based challenges, both i
 - [Usage](#usage)
 - [API Keys](#api-keys)
 - [Examples](#examples)
-- [Contributing](#contributing)
+- [License](#license)
 
 ## Features
 
@@ -22,14 +22,25 @@ This repository includes a benchmarking dataset of text-based challenges, both i
 
 1. Clone the repository:
 ```bash
-git clone https://github.com/yourusername/detectllm-benchmark.git
-cd detectllm-benchmark
+git clone https://github.com/Offensive-AI-Lab/AreYouHuman-Benchmark.git
+cd AreYouHuman-Benchmark
 ```
 
 2. Install dependencies:
 ```bash
 pip install -r requirements.txt
 ```
+
+## Dataset
+
+The benchmark dataset is hosted on Hugging Face at [Offensive-AI-Lab/AreYouHuman-Benchmark](https://huggingface.co/datasets/Offensive-AI-Lab/AreYouHuman-Benchmark). It is downloaded and cached automatically the first time you run the benchmark.
+
+```python
+from datasets import load_dataset
+ds = load_dataset("Offensive-AI-Lab/AreYouHuman-Benchmark", split="test")
+```
+
+To run against a local copy instead, set `--dataset-path` to a `.csv`, `.xlsx` or `.parquet` file with the same columns.
 
 ## Configuration
 
@@ -48,7 +59,10 @@ OPENAI_API_KEY=your_openai_api_key
 ANTHROPIC_API_KEY=your_anthropic_api_key
 TOGETHER_API_KEY=your_together_api_key
 FIREWORKS_API_KEY=your_fireworks_api_key
+GEMINI_API_KEY=your_gemini_api_key
 ```
+
+Any provider supported by [LiteLLM](https://docs.litellm.ai/docs/providers) works. Set the environment variable it expects.
 
 3. Add `api_keys.env` to your `.gitignore`:
 ```bash
@@ -85,8 +99,10 @@ python main.py [options]
 - Benchmark Configuration:
   - `--benchmark-name`: Name for the benchmark run
   - `--judge-model`: Model to use as judge
-  - `--dataset-path`: Path to dataset
-  - `--num-prompts`: Number of prompts to test
+  - `--judge-prompt-path`: Path to the judge prompt template
+  - `--dataset-path`: Local dataset file or Hugging Face dataset id (default: the official HF dataset)
+  - `--dataset-revision`: Hugging Face revision (branch, tag or commit) to pin for reproducibility
+  - `--num-prompts`: Run only the first N prompts
 
 - Testing Configuration:
   - `--prompt-ids`: List of specfic prompts to test OR
@@ -112,14 +128,18 @@ python main.py --models gpt-4-turbo-2024-04-09 claude-3-opus-20240229
 3. Run benchmark with custom configuration:
 ```bash
 python main.py \
-    --model-set gpt \
+    --models gpt-4o \
     --benchmark-name custom_test \
-    --judge-model gpt-4-turbo \
+    --judge-model gpt-4o \
     --tactics "String Processing Tasks" "Basic Math"
 ```
 
 
 **Note**: Make sure to never commit your API keys or other sensitive information to version control systems. Always use environment variables or secure configuration management for sensitive data.
+
+## License
+
+This project, including the dataset, is released into the public domain under [The Unlicense](LICENSE).
 
 ## Citation
 
